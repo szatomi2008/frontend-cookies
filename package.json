@@ -1,0 +1,12 @@
+{
+    "name": "frontend-cookies",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "server": "node server/server.js",
+        "server:map": "node server/server.js map"
+    }
+}
