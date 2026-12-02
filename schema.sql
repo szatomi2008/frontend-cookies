@@ -1,0 +1,8 @@
+CREATE DATABASE IF NOT EXISTS cookie_sessions CHARACTER SET utf8mb4;
+USE cookie_sessions;
+
+CREATE TABLE IF NOT EXISTS sessions (
+    name VARCHAR(100) PRIMARY KEY,
+    value VARCHAR(500) NOT NULL,
+    expires DATETIME NOT NULL
+);

@@ -6,6 +6,7 @@ class CookieManager extends Component {
         super(props);
         this.state = {
             cookies: [],
+            sessions: [],
             newCookieName: '',
             newCookieValue: '',
             newCookieDays: 1,
@@ -18,23 +19,57 @@ class CookieManager extends Component {
 
     componentDidMount() {
         this.refreshCookies();
+        this.refreshSessions();
     }
 
-    // ----- Cookie helpers -----
     getCookies = () => {
+        return document.cookie
+            .split("; ")
+            .filter(Boolean)
+            .map((pair) => {
+                const [name, ...value] = pair.split("=");
+                return { name: decodeURIComponent(name), value: decodeURIComponent(value.join("=")) };
+            });
+    };
 
+    writeCookie = (name, value, days) => {
+        const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toUTCString();
+        document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; expires=${expires}; path=/`;
     };
 
     setCookie = (name, value, days) => {
-
+        this.writeCookie(name, value, days);
+        this.syncSessions("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, value, days }),
+        });
     };
 
     deleteCookie = (name) => {
-
+        this.writeCookie(name, "", -1);
+        this.syncSessions(`/api/sessions/${encodeURIComponent(name)}`, { method: "DELETE" });
     };
 
     clearAllCookies = () => {
+        this.getCookies().forEach((cookie) => this.writeCookie(cookie.name, "", -1));
+        this.syncSessions("/api/sessions", { method: "DELETE" });
+        this.refreshCookies();
+        this.showMessage("All cookies cleared");
+        this.setState({ editCookieName: "", editCookieValue: "", editCookieDays: 1 });
+    };
 
+    syncSessions = (url, options) => {
+        fetch(url, options)
+            .then(this.refreshSessions)
+            .catch(console.warn);
+    };
+
+    refreshSessions = () => {
+        fetch("/api/sessions")
+            .then((res) => res.json())
+            .then((sessions) => this.setState({ sessions }))
+            .catch(console.warn);
     };
 
     refreshCookies = () => {
@@ -46,7 +81,6 @@ class CookieManager extends Component {
         setTimeout(() => this.setState({ message: '' }), 2000);
     };
 
-    // ----- Event handlers -----
     handleInputChange = (e) => {
         this.setState({ [e.target.name]: e.target.value });
     };
@@ -100,7 +134,7 @@ class CookieManager extends Component {
     };
 
     render() {
-        const { cookies=[], message } = this.state;
+        const { cookies = [], sessions, message } = this.state;
         const cookieNames = cookies.map((c) => c.name);
 
         return (
@@ -108,7 +142,6 @@ class CookieManager extends Component {
                 <h1>🍪 Cookie Manager</h1>
                 {message && <div className="message">{message}</div>}
 
-                {/* Create Cookie */}
                 <section className="section">
                     <h2>Create Cookie</h2>
                     <form onSubmit={this.handleCreateCookie} className="form">
@@ -148,7 +181,6 @@ class CookieManager extends Component {
                     </form>
                 </section>
 
-                {/* Cookie List */}
                 <section className="section">
                     <h2>Cookie List</h2>
                     {cookies.length === 0 ? (
@@ -178,7 +210,6 @@ class CookieManager extends Component {
                     )}
                 </section>
 
-                {/* Edit Cookie */}
                 <section className="section">
                     <h2>Update Cookie</h2>
                     <form onSubmit={this.handleUpdateCookie} className="form">
@@ -222,6 +253,25 @@ class CookieManager extends Component {
                             Update
                         </button>
                     </form>
+                </section>
+
+                <section className="section">
+                    <h2>Server Sessions</h2>
+                    {sessions.length === 0 ? (
+                        <p className="empty">No sessions stored.</p>
+                    ) : (
+                        <ul className="cookie-list">
+                            {sessions.map((session) => (
+                                <li key={session.name} className="cookie-item">
+                                    <div className="cookie-info">
+                                        <strong>{session.name}</strong>
+                                        <span className="cookie-value">{session.value}</span>
+                                    </div>
+                                    <span className="cookie-value">{new Date(session.expires).toLocaleString()}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </section>
             </div>
         );
